@@ -12,22 +12,61 @@ branch="tmp"
 # something like "git tmp"
 git_command=$(basename -- "$0" | sed 's/^git-/git /')
 
-usage="usage: $git_command [ --delete/-d | <committish> ]"
+usage="usage: $git_command [ --delete/-d | --completion/completion | <committish> ]"
 
-(( $# <= 1 ))	|| die "usage: $(basename "$0") [ --delete/-d | <committish> ]"
+main() {
+	(( $# <= 1 ))	|| die "$usage"
 
-case "$1" in
-	-h)
-		log "$usage"
-		;;
-	--delete|-d)
-		git branch -D "$branch"					|| die "cannot delete branch"
-		;;
-	*)
-		target="${1:-HEAD}"
-		git rev-parse --verify --quiet "$target"	|| die "target commit $target does not exist"
-		git checkout --detach						|| die "failed to detach from branch"
-		git update-ref -d "refs/heads/$branch"		|| die "failed to delete old branch"
-		git checkout -b "$branch" "$target"			|| die "failed to create new branch"
-		;;
-esac
+	case "$1" in
+		-h)					log "$usage";;
+		--completion|-d)	cmd_completion "$@";;
+		--delete|-d)		cmd_delete "$@";;
+		*)					cmd_create "$@";;
+	esac
+}
+
+#-----------------------------------------------------------------------------
+
+cmd_create() {
+	target="${1:-HEAD}"
+	git rev-parse --verify --quiet "$target"	|| die "target commit $target does not exist"
+	git checkout --detach						|| die "failed to detach from branch"
+	git update-ref -d "refs/heads/$branch"		|| die "failed to delete old branch"
+	git checkout -b "$branch" "$target"			|| die "failed to create new branch"
+}
+
+cmd_delete() {
+	current=$(git branch --show-current)	|| die "cannot check for current branch"
+	[[ "$current" == "$branch" ]] && {
+		git checkout --detach				|| die "failed to detach from branch"
+	}
+	git branch -D "$branch"					|| die "cannot delete branch"
+}
+
+cmd_completion() {
+	cat <<'EOF'
+		#
+		# completion helper for bash-completion
+		#
+		# to activate this code, include this line in your ~/.bashrc
+		# $ eval "$(git-tmp --completion)"
+		#
+		# the magic name "_git_tmp" is used by /usr/share/bash-completion/completions/git
+		# to provide completions for the command "git tmp". internally, this uses the bash builtin "complete".
+		#
+		_git_tmp() {
+			# shellcheck disable=SC2154
+			if [[ "$cword" == 2 ]]; then
+				if [[ "$cur" = -* ]]; then
+					__gitcomp "-h --completion"
+				else
+					__git_complete_refs
+				fi
+			fi
+		}
+EOF
+}
+
+#-----------------------------------------------------------------------------
+
+main "$@"
