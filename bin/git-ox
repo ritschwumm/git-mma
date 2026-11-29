@@ -67,7 +67,7 @@ help_usage() {
 }
 
 #-----------------------------------------------------------------------------
-# subcommands
+# amend command
 
 # amend changes of the worktree into the current HEAD and restack children
 # see git fix and git damn
@@ -78,6 +78,7 @@ amend_usage() {
 			\$ $git_command amend [ --help/-h ] [ --push/-p ]
 	"
 }
+
 amend_command() {
 	good_usage()	{ log "$(amend_usage)"; exit 0; }
 	bad_usage()		{ log "$(amend_usage)"; log ""; die "$@"; }
@@ -111,6 +112,9 @@ amend_command() {
 	git_restack HEAD "$target_hash" --drop "$target_hash" --goto "$back_pos"	|| die "cannot restack children"
 }
 
+#-----------------------------------------------------------------------------
+# append command
+
 # commit changes of the worktree with a bare-words message and restack children
 # see git more
 # NOTE targetting an arbitrary commit would work, but break the bare-words idea
@@ -121,6 +125,7 @@ append_usage() {
 			\$ $git_command append [ --help/-h ] [ --push/-p ] [ -- ] <comment> ...<comment>
 	"
 }
+
 append_command() {
 	good_usage()	{ log "$(append_usage)"; exit 0; }
 	bad_usage()		{ log "$(append_usage)"; log ""; die "$@"; }
@@ -154,6 +159,9 @@ append_command() {
 	git_restack HEAD "$target_hash"	--goto "$back_pos"	|| die "cannot restack children"
 }
 
+#-----------------------------------------------------------------------------
+# reword command
+
 # reword a given commit or HEAD and restack children
 # see git rew
 reword_usage() {
@@ -163,6 +171,7 @@ reword_usage() {
 			\$ $git_command reword [ --help/-h ] [ --push/-p ] [ --message/-m <message> ] [ -- ] [ <committish> ]
 	"
 }
+
 reword_command() {
 	good_usage()	{ log "$(reword_usage)"; exit 0; }
 	bad_usage()		{ log "$(reword_usage)"; log ""; die "$@"; }
@@ -203,6 +212,9 @@ reword_command() {
 	git_restack HEAD "$target_hash" --drop "$target_hash" --goto "$back_pos"	|| die "cannot restack children"
 }
 
+#-----------------------------------------------------------------------------
+# delete command
+
 # delete a given commit or HEAD and restack children
 delete_usage() {
 	block "
@@ -211,6 +223,7 @@ delete_usage() {
 			\$ $git_command delete [ --help/-h ] [ --push/-p ] [ -- ] [ <committish> ]
 	"
 }
+
 delete_command() {
 	good_usage()	{ log "$(delete_usage)"; exit 0; }
 	bad_usage()		{ log "$(delete_usage)"; log ""; die "$@"; }
@@ -237,6 +250,9 @@ delete_command() {
 	git_restack "$target_hash~" "$target_hash" --drop "$target_hash"	|| die "cannot restack children"
 }
 
+#-----------------------------------------------------------------------------
+# completion command
+
 # print a a bash completion script to standard out
 completion_usage() {
 	block "
@@ -245,6 +261,7 @@ completion_usage() {
 			\$ $git_command completion [ --help/-h ]
 	"
 }
+
 completion_command() {
 	good_usage()	{ log "$(completion_usage)"; exit 0; }
 	bad_usage()		{ log "$(completion_usage)"; log ""; die "$@"; }

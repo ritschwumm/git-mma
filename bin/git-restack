@@ -293,9 +293,6 @@ gather_data() {
 
 	[[ -d "$state_dir" ]]					&& die "aborting: there is a restack operation in progress already"
 
-	# NOTE this may work too, but returns HEAD when there is no branch at this commit:
-	# git rev-parse --symbolic-full-name HEAD | sed s,refs/heads/,,
-
 	local back_position
 	if [[ -n "$goto_position" ]]; then
 		back_position=$(git symbolic-ref -q --short "$goto_position"	|| git rev-parse "$goto_position")	|| die "cannot determine goto position"
