@@ -315,15 +315,57 @@ git_add_all() {
 	git add --all :/
 }
 
-# get the branch name or commit of $1
+# resolve and validate a branch name, a commit id or HEAD into an attached/existing branch name or a commit id
+#
+# HEAD
+#	returns the current branch name unless git is in detached head state
+#	returns the current HEAD's commit id when git is in detached head state
+# branch name
+#	returns the branch name if it is a valid local branch
+#	fails if there is not branch named like this
+#
+# commit id
+#	returns the commit id if the commit exists
+#	fails if there is no commit with this id
+#
 git_position() {
-	git symbolic-ref -q --short "$1" ||
-	git rev-parse --verify "$1"
+	if [[ "$1" == "HEAD" ]]; then
+		# get the name of the attached branch
+		git_current_branch		||
+
+		# get the currently checked out commit id
+		git_identifier HEAD
+	else
+		# validate the named branch
+		git_valid_branch "$1"	||
+
+		# validate the commit id
+		git_identifier "$1"
+	fi
 }
 
-# get the commit id of $1
+# print the name of the branch HEAD is attached to, or fail
+git_current_branch() {
+	git symbolic-ref --short --quiet HEAD
+
+	# git rev-parse --abbrev-ref HEAD would work to get the attached branch name too, but returns
+	# "HEAD" when detached and fails hard when the argument does not point to anything existing
+}
+
+# print $1 if it names an existing local branch, or fail
+git_valid_branch() {
+	# NOTE this would give use all names so we could just grep
+	# git for-each-ref --format='%(refname:short)' refs/heads/
+
+	git check-ref-format --branch "$1" >/dev/null 2>&1	&&
+	git show-ref --verify --quiet "refs/heads/$1"		&&
+	echo "$1"
+}
+
+# print the commit id of $1 if it exists, or fail
 git_identifier() {
-	git rev-parse --verify "$1"
+	# NOTE without the ^{commit} this would _not_ fail for the hash of a non-existing commit
+	git rev-parse --verify --quiet "$1^{commit}"
 }
 
 # HACK calls git_restack with the --push argument taken from $opt_push

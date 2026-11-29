@@ -294,15 +294,11 @@ gather_data() {
 	[[ -d "$state_dir" ]]					&& die "aborting: there is a restack operation in progress already"
 
 	local back_position
-	if [[ -n "$goto_position" ]]; then
-		back_position=$(git symbolic-ref -q --short "$goto_position"	|| git rev-parse "$goto_position")	|| die "cannot determine goto position"
-	else
-		back_position=$(git symbolic-ref -q --short HEAD				|| git rev-parse HEAD)				|| die "cannot determine start position"
-	fi
+	back_position=$(git_position "${goto_position:-HEAD}")	|| die "cannot determine goto position"
 	# log "back position: $back_position"
 
 	local target_hash
-	target_hash=$(git rev-parse --verify --quiet "$target_position")	|| die "target $target_position does not point to a commit"
+	target_hash=$(git_identifier "$target_position")		|| die "target $target_position does not point to a commit"
 	# log "target hash: $target_hash"
 
 	# build options for git-for-each-ref
@@ -320,7 +316,7 @@ gather_data() {
 
 			select_head="false"
 		fi
-		# git rev-parse --verify --quiet "$selector_committish"	|| die "selector $selector_arg does not point to a commit"
+		# git_identifier "$selector_committish"	|| die "selector $selector_arg does not point to a commit"
 	done
 	# if there was no positive filter at all, the user meant HEAD
 	[[ $select_head == "true" ]] && select_options+=( --contains "HEAD" )
@@ -352,7 +348,7 @@ gather_data() {
 	local dropped
 	dropped=$(
 		for drop_position in "${drop_positions[@]}"; do
-			git rev-parse --verify --quiet "$drop_position"	|| die "drop $drop_position not point to a commit"
+			git_identifier "$drop_position"	|| die "drop $drop_position not point to a commit"
 		done
 	)
 
@@ -582,7 +578,7 @@ abort() {
 	[[ -d "$state_dir"		]]	|| die "aborting: no restack operation in progress"
 	[[ -f "$cherry_file"	]]	|| die "there is no cherry-pick running"
 
-	if git rev-parse >/dev/null --verify --quiet CHERRY_PICK_HEAD; then
+	if git_identifier >/dev/null CHERRY_PICK_HEAD; then
 		git cherry-pick --abort	|| die "cannot abort cherry-pick"
 	else
 		# happens when the user aborted the cherry-pick manually
@@ -611,7 +607,7 @@ cleanup() {
 	# ignore a non-existing state dir
 	if [[ -d "$state_dir"	]]; then
 		# ignore a non-existing cherry-pick
-		if git rev-parse --verify --quiet CHERRY_PICK_HEAD; then
+		if git_identifier CHERRY_PICK_HEAD; then
 			log "quitting cherry-pick"
 			git cherry-pick --abort	|| die "cannot quit cherry-pick"
 		else
@@ -795,6 +791,62 @@ remove_state() {
 	[[ -d "$state_dir"	]]	|| die "aborting: no restack operation in progress"
 
 	rm -r "$state_dir"	|| die "cannot remove state"
+}
+
+#-----------------------------------------------------------------------------
+# git functions
+
+# resolve and validate a branch name, a commit id or HEAD into an attached/existing branch name or a commit id
+#
+# HEAD
+#	returns the current branch name unless git is in detached head state
+#	returns the current HEAD's commit id when git is in detached head state
+# branch name
+#	returns the branch name if it is a valid local branch
+#	fails if there is not branch named like this
+#
+# commit id
+#	returns the commit id if the commit exists
+#	fails if there is no commit with this id
+#
+git_position() {
+	if [[ "$1" == "HEAD" ]]; then
+		# get the name of the attached branch
+		git_current_branch		||
+
+		# get the currently checked out commit id
+		git_identifier HEAD
+	else
+		# validate the named branch
+		git_valid_branch "$1"	||
+
+		# validate the commit id
+		git_identifier "$1"
+	fi
+}
+
+# print the name of the branch HEAD is attached to, or fail
+git_current_branch() {
+	git symbolic-ref --short --quiet HEAD
+
+	# git rev-parse --abbrev-ref HEAD would work to get the attached branch name too, but returns
+	# "HEAD" when detached and fails hard when the argument does not point to anything existing
+}
+
+# print $1 if it names an existing local branch, or fail
+git_valid_branch() {
+	# NOTE this would give use all names so we could just grep
+	# git for-each-ref --format='%(refname:short)' refs/heads/
+
+	git check-ref-format --branch "$1" >/dev/null 2>&1	&&
+	git show-ref --verify --quiet "refs/heads/$1"		&&
+	echo "$1"
+}
+
+# print the commit id of $1 if it exists, or fail
+git_identifier() {
+	# NOTE without the ^{commit} this would _not_ fail for the hash of a non-existing commit
+	git rev-parse --verify --quiet "$1^{commit}"
 }
 
 #-----------------------------------------------------------------------------
