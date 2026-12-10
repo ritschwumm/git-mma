@@ -89,7 +89,7 @@ git checkout HEAD~5
 while npm test && git fwd; do true; done
 ```
 
-## minimal task management
+### minimal task management
 
 sometimes when working on a larger feature it's necessary to take notes, e.g. to not forget some vital *other* change that has to be done later.
 putting these notes in a separate file is tedious and makes them disconnected from any branches/commits.
