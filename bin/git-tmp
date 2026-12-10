@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 #===============================================================================
-# manages a single temporarey branch named "tmp"
+# manages a single temporary branch named "tmp"
 #===============================================================================
 
 die() { log "$@"; exit 1; }
