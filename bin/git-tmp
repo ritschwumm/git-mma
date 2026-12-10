@@ -36,11 +36,25 @@ cmd_create() {
 }
 
 cmd_delete() {
+	# detach from local branch if necessary
+	local detached="false"
 	current=$(git branch --show-current)	|| die "cannot check for current branch"
 	[[ "$current" == "$branch" ]] && {
 		git checkout --detach				|| die "failed to detach from branch"
+		detached="true"
 	}
+
+	# delete local branch
 	git branch -D "$branch"					|| die "cannot delete branch"
+
+	# warn the user when we had to detach
+	[[ "$detached" == "false" ]] || {
+		log
+		log "warning: git is in detached HEAD state"
+		log
+		log "you may want to check out a named branch"
+		log
+	}
 }
 
 cmd_completion() {
